@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Digital Twin & Dynamic Monitoring</title>
+  <!-- 引入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: "Times New Roman", Times, serif;
+      color: #0f172a; /* 更深的主文本色，避免纯黑 */
+    }
+    .times-italic { font-style: italic; }
+    
+    /* 滑块自定义样式 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      background: #cbd5e1;
+      border-radius: 8px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 18px;
+      width: 18px;
+      border-radius: 50%;
+      background: #059669;
+      cursor: pointer;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+    }
+    .pinn-slider::-webkit-slider-thumb {
+      background: #0284c7;
+    }
+
+    /* 气泡动画 */
+    @keyframes floatUp {
+      0% { transform: translateY(0) scale(0.6); opacity: 0; }
+      50% { opacity: 1; }
+      100% { transform: translateY(-40px) scale(1.3); opacity: 0; }
+    }
+    .bubble { animation: floatUp 1.5s infinite ease-in; }
+    
+    /* 动态信号柱状图过渡效果 */
+    .signal-bar { transition: height 0.1s ease-out; }
+  </style>
+</head>
+<body class="bg-[#f1f5f9] p-3 md:p-6 font-bold">
+
+  <div class="max-w-7xl mx-auto space-y-4">
+    
+    <!-- 顶部标题区 (文字加大加黑) -->
+    <div class="border-b-4 border-[#64748b] pb-4 mb-3 text-center">
+      <p class="text-[#334155] text-base font-black tracking-widest times-italic mb-1">
+        
+      </p>
+      <h1 class="text-4xl md:text-5xl font-black text-[#0f172a] tracking-tight">
+        
+      </h1>
+      <p class="text-lg font-extrabold text-[#334155] mt-1.5 max-w-4xl mx-auto times-italic">
+        
+      </p>
+    </div>
+
+    <!-- Framework A: Gnn 异常检测 -->
+    <div class="bg-[#e6f4ea] rounded-xl p-6 shadow-md border-2 border-[#b8e2c8] transition-all hover:shadow-lg">
+      
+      <!-- 模块标题 -->
+      <div class="flex flex-col md:flex-row justify-between items-center mb-4 pb-2 border-b-2 border-[#a3d5ba]">
+        <h2 class="text-2xl md:text-3xl font-extrabold text-[#0a361c] times-italic tracking-wide">
+          GNN-based non-linear anomaly detection for pipelines
+        </h2>
+        <div class="flex items-center gap-2 mt-2 md:mt-0 bg-[#d1eadd] px-4 py-1.5 rounded-full text-sm font-black text-[#0a361c]">
+          <span class="w-3 h-3 rounded-full bg-[#10b981] animate-pulse"></span>
+          Live GNN Twin: Active
+        </div>
+      </div>
+
+      <!-- 四列布局 -->
+      <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+        
+        <!-- 区块 1: 物理状态模拟 -->
+        <div class="bg-[#d1eadd] rounded-xl p-4 border border-[#a3d5ba] flex flex-col justify-between">
+          <div>
+            <h3 class="font-black text-xl mb-1.5 text-[#033022] flex items-center gap-2">
+              <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+              Physical Challenge
+            </h3>
+            <p class="text-base text-[#0f240f] leading-snug times-italic mb-3">
+              Trace leakages are masked by pressure noise. Detection limits must drop to Ppb levels.
+            </p>
+          </div>
+
+          <!-- 裂缝可视化动画 -->
+          <div class="bg-white rounded-lg p-3 border-2 border-[#94a3b8] relative overflow-hidden">
+            <p class="text-sm font-extrabold text-[#1e293b] mb-1 times-italic">Pipe Material Status:</p>
+            <div class="h-10 w-full flex items-center justify-center relative bg-gradient-to-r from-slate-300 to-slate-500 rounded-sm">
+              <div class="absolute w-full h-1.5 bg-slate-400"></div>
+              <!-- 动态裂缝 -->
+              <div id="crack-visual" class="absolute left-1/2 -translate-x-1/2 flex flex-col items-center opacity-0 transition-opacity duration-300">
+                <svg class="w-6 h-6 text-red-700 animate-bounce" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                  <path d="M12 2L2 22h20L12 2z" />
+                </svg>
+                <div id="crack-width" class="absolute -bottom-2 w-1 h-6 bg-red-600 opacity-90 animate-ping"></div>
+              </div>
+            </div>
+            <div class="flex justify-between items-center mt-2.5">
+              <span class="text-xs font-black text-slate-800">Integrity:</span>
+              <span id="integrity-text" class="text-sm font-black text-[#15803d]">100% (Nominal)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 区块 2: 可交互图网络 -->
+        <div class="bg-white rounded-xl p-4 shadow-sm flex flex-col justify-between border-2 border-[#cbd5e1]">
+          <div>
+            <h3 class="font-extrabold text-lg text-[#0f172a] mb-1.5 times-italic flex justify-between">
+              <span>Graph Node Mapping</span>
+              <span class="text-xs text-slate-600 font-sans font-extrabold">Click to Select</span>
+            </h3>
+            <p class="text-sm text-[#334155] leading-tight mb-2">
+              Select joint node (1-6) to simulate localized failure.
+            </p>
+          </div>
+
+          <!-- 交互式 SVG 图网络 -->
+          <div class="relative w-full h-32 bg-[#f8fafc] rounded-lg border-2 border-slate-200 flex items-center justify-center cursor-pointer">
+            <svg viewBox="0 0 200 120" class="w-full h-full p-2">
+              <!-- 连线 (边) -->
+              <line id="edge-1-2" x1="30" y1="60" x2="80" y2="25" stroke="#cbd5e1" stroke-width="2" />
+              <line id="edge-1-5" x1="30" y1="60" x2="80" y2="95" stroke="#cbd5e1" stroke-width="2" />
+              <line id="edge-2-3" x1="80" y1="25" x2="130" y2="30" stroke="#cbd5e1" stroke-width="2" />
+              <line id="edge-5-6" x1="80" y1="95" x2="130" y2="90" stroke="#cbd5e1" stroke-width="2" />
+              <line x1="80" y1="25" x2="80" y2="95" stroke="#cbd5e1" stroke-width="2" />
+              <line x1="130" y1="30" x2="130" y2="90" stroke="#cbd5e1" stroke-width="2" />
+              <line id="edge-3-4" x1="130" y1="30" x2="175" y2="60" stroke="#cbd5e1" stroke-width="2" />
+              <line id="edge-6-4" x1="130" y1="90" x2="175" y2="60" stroke="#cbd5e1" stroke-width="2" />
+              
+              <!-- 节点 (顶点) -->
+              <g onclick="setGnnNode(1)">
+                <circle id="node-1" cx="30" cy="60" r="8" fill="#0d9488" class="transition-all hover:r-10" />
+                <text x="30" y="64" font-size="11" fill="white" text-anchor="middle" font-weight="900" pointer-events="none">1</text>
+              </g>
+              <g onclick="setGnnNode(2)">
+                <circle id="node-2" cx="80" cy="25" r="8" fill="#0d9488" class="transition-all hover:r-10" />
+                <text x="80" y="29" font-size="11" fill="white" text-anchor="middle" font-weight="900" pointer-events="none">2</text>
+              </g>
+              <g onclick="setGnnNode(3)">
+                <circle id="node-3" cx="130" cy="30" r="11" fill="#ef4444" class="transition-all hover:r-12" />
+                <text x="130" y="34" font-size="11" fill="white" text-anchor="middle" font-weight="900" pointer-events="none">3</text>
+              </g>
+              <g onclick="setGnnNode(4)">
+                <circle id="node-4" cx="175" cy="60" r="8" fill="#0d9488" class="transition-all hover:r-10" />
+                <text x="175" y="64" font-size="11" fill="white" text-anchor="middle" font-weight="900" pointer-events="none">4</text>
+              </g>
+              <g onclick="setGnnNode(5)">
+                <circle id="node-5" cx="80" cy="95" r="8" fill="#0d9488" class="transition-all hover:r-10" />
+                <text x="80" y="99" font-size="11" fill="white" text-anchor="middle" font-weight="900" pointer-events="none">5</text>
+              </g>
+              <g onclick="setGnnNode(6)">
+                <circle id="node-6" cx="130" cy="90" r="8" fill="#0d9488" class="transition-all hover:r-10" />
+                <text x="130" y="94" font-size="11" fill="white" text-anchor="middle" font-weight="900" pointer-events="none">6</text>
+              </g>
+            </svg>
+          </div>
+          <p class="text-sm font-bold text-center text-[#334155] times-italic mt-2">
+            Active Source: <strong id="active-node-text" class="text-teal-900 font-black">Joint 3</strong>
+          </p>
+        </div>
+
+        <!-- 区块 3: 动态信号诊断 -->
+        <div class="bg-[#10b981] rounded-xl p-4 text-white flex flex-col justify-between shadow-md">
+          <div>
+            <h3 class="font-extrabold text-xl text-center mb-1 border-b-2 border-teal-500 pb-1.5 times-italic">
+              GNN Diagnostics
+            </h3>
+            <p class="text-xs font-bold text-emerald-50 text-center times-italic mb-2">
+              Processing multimodal signals (P, F, T) via convolutions
+            </p>
+          </div>
+
+          <!-- 动态实时处理波形图 -->
+          <div class="bg-[#059669] rounded-lg p-2.5 mb-2 border border-emerald-400">
+            <div class="flex justify-between items-center text-xs font-bold mb-1.5 font-serif">
+              <span>Inference Feed</span>
+              <span class="animate-pulse text-yellow-300 font-black">Live</span>
+            </div>
+            <div id="signal-container" class="h-8 flex items-end gap-1 justify-center overflow-hidden border-b-2 border-emerald-400/50 pb-0.5">
+              <!-- JS 动态填充 -->
+            </div>
+            <div class="flex justify-between text-xs font-bold text-emerald-50 mt-1.5 font-mono">
+              <span id="loss-value">Loss: 0.0240</span>
+              <span>Ppb-level</span>
+            </div>
+          </div>
+
+          <button onclick="resetGnn()" class="w-full bg-white text-emerald-950 font-black text-sm py-2 rounded flex items-center justify-center gap-1.5 hover:bg-emerald-50 shadow-sm">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 21v-5h5"/></svg>
+            Clear Anomalies
+          </button>
+        </div>
+
+        <!-- 区块 4: 交互控制器 -->
+        <div class="bg-white rounded-xl p-4 shadow-sm border-2 border-[#cbd5e1] flex flex-col justify-between">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between border-b-2 border-slate-100 pb-1.5">
+              <h4 class="font-extrabold text-base text-[#0f172a] times-italic flex items-center gap-1.5">
+                <svg width="18" height="18" class="text-emerald-700" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M1 14h6"/><path d="M9 8h6"/><path d="M17 16h6"/></svg>
+                Leak Controller
+              </h4>
+              <span id="diagnostic-badge" class="text-xs px-2.5 py-1 bg-[#fff2f2] text-red-900 border-2 border-[#fca5a5] rounded font-black animate-pulse">Anomalous</span>
+            </div>
+
+            <!-- 滑块控制泄漏强度 -->
+            <div>
+              <div class="flex justify-between items-center text-sm font-bold mb-1.5 font-serif">
+                <span class="text-slate-800">Leak Magnitude:</span>
+                <span id="leak-val-text" class="text-red-700 font-black">2.5 L/min</span>
+              </div>
+              <input id="leak-slider" type="range" min="0" max="5" step="0.5" value="2.5" class="w-full h-2" oninput="updateGnn()" />
+            </div>
+
+            <!-- 状态面板 -->
+            <div class="bg-[#f8fafc] rounded-lg p-2.5 border-2 border-slate-200 space-y-1.5 text-sm">
+              <div class="flex justify-between">
+                <span class="text-[#334155] font-bold">Residual status:</span>
+                <span id="residual-text" class="font-black text-amber-700 animate-pulse">Subtle drift</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-[#334155] font-bold">Location:</span>
+                <span id="location-text" class="font-black text-emerald-800">Joint 3 Isolated</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 流程过渡区 -->
+    <div class="flex items-center justify-center gap-2 text-slate-500 py-1 font-serif">
+      <span class="h-1 bg-[#cbd5e1] flex-1"></span>
+      <span class="text-sm font-bold times-italic bg-slate-200 px-4 py-1 rounded-full border-2 border-slate-300 flex items-center gap-1.5 text-slate-800">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="M16 21l4-4-4-4"/><path d="M20 17H4"/></svg>
+        Sequential Engine: GNN telemetry streams feed PINN parameters
+      </span>
+      <span class="h-1 bg-[#cbd5e1] flex-1"></span>
+    </div>
+
+    <!-- Framework B: Pinn 预测 -->
+    <div class="bg-[#f0fdfa] rounded-xl p-5 shadow-md border-2 border-[#a7ebd9] transition-all hover:shadow-lg">
+      
+      <!-- 模块标题 -->
+      <div class="flex flex-col md:flex-row justify-between items-center mb-4 pb-2 border-b-2 border-[#a3e635]">
+        <h2 class="text-xl md:text-2xl font-bold text-[#0f766e] times-italic tracking-wide">
+          PINN-based prediction of H₂ crossover in Pem
+        </h2>
+        <div class="flex items-center gap-2 mt-2 md:mt-0 bg-[#e6fffa] px-4 py-1.5 rounded-full text-sm font-black text-[#0f766e]">
+          <span class="w-3 h-3 rounded-full bg-[#0ea5e9] animate-pulse"></span>
+          Live PINN Core Active
+        </div>
+      </div>
+
+      <!-- 四列布局 -->
+      <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
+        
+        <!-- 区块 1: 安全挑战 -->
+        <div class="bg-[#ffedd5] rounded-xl p-4 border border-[#fdba74] flex flex-col justify-between">
+          <div>
+            <h3 class="font-extrabold text-xl mb-1.5 text-[#7c2d12] flex items-center gap-2">
+               <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+              Safety Risk
+            </h3>
+            <p class="text-sm font-bold text-[#6a1b02] leading-relaxed times-italic mb-3">
+              Crossover degrades Faraday efficiency and induces explosive hazards on the Anode.
+            </p>
+          </div>
+
+          <div class="bg-white rounded-lg p-2.5 border-2 border-[#fed7aa] text-center">
+            <span class="text-xs font-black text-slate-700 mb-1 block">Hazard Status:</span>
+            <div id="pinn-hazard-badge" class="p-2 rounded text-sm font-extrabold bg-amber-100 text-amber-900 border-2 border-amber-300">
+              Moderate Alert
+            </div>
+          </div>
+        </div>
+
+        <!-- 区块 2: 动态 PEM 电解槽剖面图 -->
+        <div class="bg-white rounded-xl p-4 shadow-sm border-2 border-[#cbd5e1] col-span-1">
+          <h3 class="font-extrabold text-base text-[#0f172a] mb-1 times-italic">Pem Cross-section</h3>
+          <p class="text-xs font-bold text-[#334155] leading-tight mb-2">Simulated crossover based on T & P.</p>
+
+          <div class="w-full h-28 relative bg-[#f8fafc] rounded-lg p-1.5 border-2 border-slate-200 flex text-center font-serif text-[10px]">
+            <!-- 阴极 -->
+            <div class="w-1/3 bg-[#93c5fd]/30 rounded border border-blue-200 flex flex-col items-center">
+              <span class="font-black text-blue-950 text-xs mt-1">Cathode</span>
+              <div class="flex-1 relative w-full overflow-hidden" id="cathode-bubbles">
+                <span class="absolute bottom-2 left-2 w-2.5 h-2.5 bg-sky-500 rounded-full bubble text-white text-[7px] flex items-center justify-center font-black">h</span>
+                <span class="absolute bottom-4 left-6 w-2.5 h-2.5 bg-sky-500 rounded-full bubble text-white text-[7px] flex items-center justify-center font-black" style="animation-delay: 0.5s">h</span>
+              </div>
+            </div>
+
+            <!-- 质子交换膜 -->
+            <div class="w-1/4 bg-[#fcd34d]/30 mx-1 rounded border border-amber-200 relative flex items-center justify-center">
+              <svg class="w-full h-8 text-emerald-700" viewBox="0 0 100 30" fill="none" stroke="currentColor">
+                <path id="flux-arrow" d="M10 15 H90" stroke-width="2.5" marker-end="url(#arrowhead)"/>
+                <defs><marker id="arrowhead" markerWidth="6" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="currentColor" /></marker></defs>
+              </svg>
+            </div>
+
+            <!-- 阳极 (危险积聚区) -->
+            <div class="w-1/3 bg-[#fdba74]/30 rounded border border-orange-200 flex flex-col items-center">
+              <span class="font-black text-orange-950 text-xs mt-1">Anode</span>
+              <div class="flex-1 relative w-full overflow-hidden" id="anode-bubbles">
+                <!-- JS 动态生成绿色危险气泡 -->
+              </div>
+            </div>
+          </div>
+          <p class="text-[11px] font-bold text-center text-slate-600 mt-1">Ion crossing rate dynamically scales with pressure.</p>
+        </div>
+
+        <!-- 区块 3: 物理约束网络开关 (全面放大加粗) -->
+        <div class="bg-[#0ea5e9] rounded-xl p-4 text-white col-span-1 lg:col-span-2 shadow-md border-2 border-sky-400 flex flex-col justify-between">
+          <div>
+            <h3 class="font-extrabold text-xl text-center mb-1 border-b-2 border-sky-400 pb-1.5 times-italic">
+              Pinn Architecture Constraints
+            </h3>
+            <p class="text-sm font-bold text-sky-50 text-center times-italic mb-2">
+              Combining data observations with Fick's and Henry's physical laws
+            </p>
+          </div>
+
+          <div class="bg-[#0284c7] rounded-lg p-3">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-sm font-bold font-serif text-sky-50">Physics Loss Constraint:</span>
+              <button id="physics-toggle-btn" onclick="togglePhysics()" class="text-xs px-3 py-1.5 rounded font-black bg-[#a3e635] text-sky-950 transition-all shadow-md">
+                Constrained (On)
+              </button>
+            </div>
+
+            <!-- 损失函数公式 -->
+            <div class="p-2.5 bg-sky-950/40 rounded text-center font-mono text-xs text-white font-bold">
+              <span id="loss-formula">ℒ_total = ℒ_data + λ (ℒ_Henry + ℒ_Fick)</span>
+              <div id="loss-desc" class="text-[10px] text-sky-200 mt-1.5 times-italic font-extrabold">
+                • Enforcing isotherms & diffusion laws
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between text-sm mt-2 bg-sky-950/40 p-2 rounded border border-sky-500/30">
+            <span class="text-sky-100 times-italic font-bold">Prediction Accuracy:</span>
+            <span id="pinn-r2-text" class="font-black text-[#a3e635] text-base font-mono">R² = 99.84%</span>
+          </div>
+        </div>
+
+        <!-- 区块 4: 参数控制滑块与结果面板 -->
+        <div class="bg-white rounded-xl p-4 shadow-sm border-2 border-[#cbd5e1] flex flex-col justify-between">
+          <div class="space-y-2">
+            <div class="flex items-center gap-1.5 border-b border-slate-100 pb-1">
+              <svg width="18" height="18" class="text-sky-700" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M21 3H3v18h18V3z"/><path d="M21 9H3"/><path d="M21 15H3"/></svg>
+              <h4 class="font-extrabold text-base text-[#0f172a] times-italic">Pem Controls</h4>
+            </div>
+
+            <!-- 温度滑块 -->
+            <div>
+              <div class="flex justify-between text-xs mb-1 font-serif font-bold text-slate-800">
+                <span>Cell Temp (T):</span>
+                <span id="temp-val-text" class="font-black text-slate-900">60 °C</span>
+              </div>
+              <input id="slider-temp" type="range" min="20" max="90" value="60" class="pinn-slider w-full h-1.5" oninput="updatePinn()" />
+            </div>
+
+            <!-- 压力滑块 -->
+            <div>
+              <div class="flex justify-between text-xs mb-1 font-serif font-bold text-slate-800">
+                <span>Pressure (ΔP):</span>
+                <span id="press-val-text" class="font-black text-slate-900">25 bar</span>
+              </div>
+              <input id="slider-press" type="range" min="5" max="45" value="25" class="pinn-slider w-full h-1.5" oninput="updatePinn()" />
+            </div>
+          </div>
+
+          <!-- 动态计算结果 -->
+          <div class="bg-[#f8fafc] border-2 border-slate-200 rounded-lg p-2 mt-2 space-y-1.5 text-sm font-mono font-bold">
+            <div class="flex justify-between">
+              <span class="text-slate-700 font-serif">Flux:</span>
+              <span id="out-flux" class="font-black text-slate-900">2.68 J_H2</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-700 font-serif">Efficiency:</span>
+              <span id="out-eff" class="font-black text-emerald-700">97.83%</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <!-- JavaScript 核心计算与 DOM 操作 -->
+  <script>
+    // --- 状态变量初始化 ---
+    let gnnNode = 3;
+    let leakValue = 2.5;
+    let isPhysicsOn = true;
+    let timeTick = 0;
+
+    // --- Gnn 控制逻辑 ---
+    function setGnnNode(nodeId) {
+      gnnNode = nodeId;
+      updateGnn();
+    }
+
+    function resetGnn() {
+      document.getElementById('leak-slider').value = 0;
+      updateGnn();
+    }
+
+    function updateGnn() {
+      leakValue = parseFloat(document.getElementById('leak-slider').value);
+      
+      // 更新控制面板文本
+      document.getElementById('leak-val-text').textContent = leakValue > 0 ? leakValue.toFixed(1) + ' L/min' : 'No leak';
+      
+      // 更新图网络视觉 (节点变红, 边变粗)
+      for(let i=1; i<=6; i++) {
+        let nodeCircle = document.getElementById('node-' + i);
+        if(i === gnnNode && leakValue > 0) {
+          nodeCircle.setAttribute('fill', '#ef4444');
+          nodeCircle.setAttribute('r', '11');
+        } else {
+          nodeCircle.setAttribute('fill', '#0d9488');
+          nodeCircle.setAttribute('r', '8');
+        }
+      }
+      
+      // 更新连线诊断动画 (找出与该节点相连的边)
+      const edges = ['edge-1-2', 'edge-1-5', 'edge-2-3', 'edge-5-6', 'edge-3-4', 'edge-6-4'];
+      edges.forEach(id => {
+        let edge = document.getElementById(id);
+        if(!edge) return;
+        if(leakValue > 0 && id.includes(gnnNode.toString())) {
+          edge.setAttribute('stroke', '#ef4444');
+          edge.setAttribute('stroke-width', '3.5');
+        } else {
+          edge.setAttribute('stroke', '#cbd5e1');
+          edge.setAttribute('stroke-width', '2');
+        }
+      });
+
+      // 更新物理状态模拟区动画
+      const crackVisual = document.getElementById('crack-visual');
+      const crackWidth = document.getElementById('crack-width');
+      const integrity = document.getElementById('integrity-text');
+      
+      if(leakValue > 0) {
+        crackVisual.style.opacity = '1';
+        crackWidth.style.width = (leakValue * 2) + 'px';
+        let health = (100 - leakValue * 8).toFixed(0);
+        integrity.textContent = health + '% (Compromised)';
+        integrity.className = 'text-sm font-black text-red-600 animate-pulse';
+      } else {
+        crackVisual.style.opacity = '0';
+        integrity.textContent = '100% (Nominal)';
+        integrity.className = 'text-sm font-black text-[#15803d]';
+      }
+
+      // 更新诊断文本与角标 (保持放大加粗版样式)
+      const badge = document.getElementById('diagnostic-badge');
+      const residualText = document.getElementById('residual-text');
+      const locationText = document.getElementById('location-text');
+      const activeText = document.getElementById('active-node-text');
+
+      activeText.textContent = `Joint ${gnnNode}`;
+
+      if(leakValue > 0) {
+        badge.textContent = 'Anomalous';
+        badge.className = 'text-xs px-2.5 py-1 bg-[#fff2f2] text-red-900 border-2 border-[#fca5a5] rounded font-black animate-pulse';
+        residualText.textContent = leakValue > 1.5 ? 'Significant drift' : 'Subtle drift';
+        residualText.className = 'font-black text-amber-700 animate-pulse';
+        locationText.textContent = `Joint ${gnnNode} Isolated`;
+      } else {
+        badge.textContent = 'Nominal';
+        badge.className = 'text-xs px-2.5 py-1 bg-[#f0fdf4] text-emerald-900 border-2 border-[#bbf7d0] rounded font-black';
+        residualText.textContent = 'Within limits';
+        residualText.className = 'font-black text-[#15803d]';
+        locationText.textContent = 'System Scan Clean';
+      }
+      
+      // 更新损失值数字
+      const lossVal = (0.024 / (1 + leakValue * 0.1)).toFixed(4);
+      document.getElementById('loss-value').textContent = 'Loss: ' + lossVal;
+    }
+
+    // --- Pinn 控制逻辑 ---
+    function togglePhysics() {
+      isPhysicsOn = !isPhysicsOn;
+      const btn = document.getElementById('physics-toggle-btn');
+      const r2Text = document.getElementById('pinn-r2-text');
+      const formula = document.getElementById('loss-formula');
+      const desc = document.getElementById('loss-desc');
+
+      if(isPhysicsOn) {
+        btn.textContent = 'Constrained (On)';
+        btn.className = 'text-xs px-3 py-1.5 rounded font-black bg-[#a3e635] text-sky-950 transition-all shadow-md';
+        r2Text.textContent = 'R² = 99.84%';
+        r2Text.className = 'font-black text-[#a3e635] text-base font-mono';
+        formula.textContent = 'ℒ_total = ℒ_data + λ (ℒ_Henry + ℒ_Fick)';
+        desc.textContent = '• Enforcing isotherms & diffusion laws';
+        desc.className = 'text-[10px] text-sky-200 mt-1.5 times-italic font-extrabold';
+      } else {
+        btn.textContent = 'Unconstrained (Off)';
+        btn.className = 'text-xs px-3 py-1.5 rounded font-black bg-slate-400 text-slate-800 transition-all shadow-md';
+        r2Text.textContent = 'R² = 74.52%';
+        r2Text.className = 'font-black text-amber-300 text-base font-mono animate-pulse';
+        formula.textContent = 'ℒ_total = ℒ_data';
+        desc.textContent = '⚠️ High variance under sparse data';
+        desc.className = 'text-[10px] text-amber-300 mt-1.5 times-italic font-black';
+      }
+      updatePinn(); // 重新计算指标
+    }
+
+    function updatePinn() {
+      const temp = parseInt(document.getElementById('slider-temp').value);
+      const press = parseInt(document.getElementById('slider-press').value);
+      const current = 1.2; 
+      
+      document.getElementById('temp-val-text').textContent = temp + ' °C';
+      document.getElementById('press-val-text').textContent = press + ' bar';
+
+      // 物理定律耦合计算 (Arrhenius + Fick)
+      const T_kelvin = temp + 273.15;
+      const gasConstant = 8.314;
+      const activationEnergy = 22000; 
+      const D_0 = 1.8e-6; 
+      const diffusionCoeff = D_0 * Math.exp(-activationEnergy / (gasConstant * T_kelvin));
+      
+      const solubility = 7.8e-6 * Math.exp(1200 / (gasConstant * T_kelvin));
+      const membraneThickness = 125e-6; 
+      const pressurePa = press * 100000; 
+      
+      let crossoverFlux = (diffusionCoeff * solubility * pressurePa) / membraneThickness * 1e9; 
+      
+      // 法拉第效率估算
+      const faradaicLossPercent = Math.min((crossoverFlux * 0.00965) / current, 15.0);
+      const faradaicEfficiency = Math.max(100 - faradaicLossPercent, 85.0);
+
+      document.getElementById('out-flux').textContent = crossoverFlux.toFixed(2) + ' J_H2';
+      document.getElementById('out-eff').textContent = faradaicEfficiency.toFixed(2) + '%';
+
+      // 风险评估
+      const hazardBadge = document.getElementById('pinn-hazard-badge');
+      if (crossoverFlux > 4.5) {
+        hazardBadge.textContent = "High Hazard Alert";
+        hazardBadge.className = "p-2 rounded text-sm font-extrabold bg-red-100 text-red-900 border-2 border-red-300 animate-pulse";
+      } else if (crossoverFlux > 2.2) {
+        hazardBadge.textContent = "Moderate Alert";
+        hazardBadge.className = "p-2 rounded text-sm font-extrabold bg-amber-100 text-amber-950 border-2 border-amber-300";
+      } else {
+        hazardBadge.textContent = "Optimal & Secure";
+        hazardBadge.className = "p-2 rounded text-sm font-extrabold bg-[#f0fdf4] text-emerald-950 border-2 border-[#bbf7d0]";
+      }
+
+      document.getElementById('flux-arrow').setAttribute('stroke-width', crossoverFlux > 3 ? "5" : "2");
+      
+      // 阳极区绿色跨越气体分子动画生成
+      const anodeContainer = document.getElementById('anode-bubbles');
+      anodeContainer.innerHTML = ''; 
+      let bubbleCount = Math.min(8, Math.max(1, Math.round(crossoverFlux)));
+      for(let i=0; i<bubbleCount; i++) {
+        let span = document.createElement('span');
+        let left = Math.random() * 80 + 10; 
+        let delay = Math.random() * 1.5;
+        span.className = 'absolute w-2.5 h-2.5 bg-emerald-500 rounded-full bubble text-white text-[7px] flex items-center justify-center font-black';
+        span.style.left = left + '%';
+        span.style.bottom = '10%';
+        span.style.animationDelay = delay + 's';
+        if(crossoverFlux > 4.5) span.style.animationDuration = '0.8s';
+        span.textContent = 'h';
+        anodeContainer.appendChild(span);
+      }
+    }
+
+    // --- 信号源诊断波形发生器 ---
+    function renderSignalBars() {
+      const container = document.getElementById('signal-container');
+      container.innerHTML = '';
+      timeTick += 0.5;
+      
+      for(let i=0; i<16; i++) {
+        let span = document.createElement('span');
+        let h = Math.max(10, Math.sin((timeTick + i) * 0.7) * 20 + 20 + (leakValue * 4));
+        if(h > 100) h = 100;
+        
+        span.className = 'bg-emerald-300 w-full rounded-t-sm signal-bar';
+        span.style.height = h + '%';
+        
+        if(leakValue > 1.5 && i > 8 && i < 14) {
+          span.className = 'bg-amber-400 w-full rounded-t-sm signal-bar';
+        }
+        
+        container.appendChild(span);
+      }
+      
+      setTimeout(renderSignalBars, 300); 
+    }
+
+    window.onload = () => {
+      updateGnn();
+      updatePinn();
+      renderSignalBars();
+    };
+  </script>
+</body>
+</html>
